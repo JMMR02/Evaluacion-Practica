@@ -1,8 +1,10 @@
 package com.jmmr.matriculas.controlador;
 
+import java.util.Date;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.jmmr.matriculas.evento.MatriculaCreadaEvento;
 import com.jmmr.matriculas.modelo.entidad.Curso;
 import com.jmmr.matriculas.modelo.entidad.Estudiante;
 import com.jmmr.matriculas.modelo.entidad.Matricula;
@@ -17,61 +20,69 @@ import com.jmmr.matriculas.servicio.ICursoServicio;
 import com.jmmr.matriculas.servicio.IEstudianteServicio;
 import com.jmmr.matriculas.servicio.IMatriculaServicio;
 
-@CrossOrigin(origins = "http://localhost:4200")
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/matricula")
 public class MatriculaControlador {
 
 	@Autowired
 	private IMatriculaServicio servicioMatricula;
-	
+
 	@Autowired
 	private ICursoServicio servicioCurso;
-	
+
 	@Autowired
 	private IEstudianteServicio servicioEstudiante;
-	
+
+	@Autowired
+	private ApplicationEventPublisher publisher;
+
 	@GetMapping
-	public List <Matricula> listarMatricula(){
+	public List<Matricula> listarMatricula() {
 		return servicioMatricula.listarMatricula();
 	}
-	
+
 	@PostMapping
 	public Matricula insertarMatricula(@RequestBody Matricula matricula) {
+		try {
+			if (matricula.getFkIdCurso() == null || matricula.getFkIdEstudiante() == null) {
+				throw new RuntimeException("Falta curso o estudiante");
+			}
 
-	    try {
+			int idCurso = matricula.getFkIdCurso().getIdCurso();
+			int idEstudiante = matricula.getFkIdEstudiante().getIdEstudiante();
 
-	        if (matricula.getFkIdCurso() == null || 
-	            matricula.getFkIdEstudiante() == null) {
-	            throw new RuntimeException("Falta curso o estudiante");
-	        }
+			if (idCurso <= 0 || idEstudiante <= 0) {
+				throw new RuntimeException("IDs inválidos");
+			}
 
-	        int idCurso = matricula.getFkIdCurso().getIdCurso();
-	        int idEstudiante = matricula.getFkIdEstudiante().getIdEstudiante();
+			Curso curso = servicioCurso.editarCurso(idCurso);
+			Estudiante estudiante = servicioEstudiante.editarEstudiante(idEstudiante);
 
-	        if (idCurso <= 0 || idEstudiante <= 0) {
-	            throw new RuntimeException("IDs inválidos");
-	        }
+			if (curso == null) {
+				throw new RuntimeException("El curso no existe");
+			}
 
-	        Curso curso = servicioCurso.editarCurso(idCurso);
-	        Estudiante estudiante = servicioEstudiante.editarEstudiante(idEstudiante);
+			if (estudiante == null) {
+				throw new RuntimeException("El estudiante no existe");
+			}
 
-	        if (curso == null) {
-	            throw new RuntimeException("El curso no existe");
-	        }
+			matricula.setFkIdCurso(curso);
+			matricula.setFkIdEstudiante(estudiante);
 
-	        if (estudiante == null) {
-	            throw new RuntimeException("El estudiante no existe");
-	        }
+			if (matricula.getFechaMatricula() == null) {
+				matricula.setFechaMatricula(new Date());
+			}
 
-	        matricula.setFkIdCurso(curso);
-	        matricula.setFkIdEstudiante(estudiante);
+			Matricula guardada = servicioMatricula.insertarMatricula(matricula);
 
-	        return servicioMatricula.insertarMatricula(matricula);
+			publisher.publishEvent(new MatriculaCreadaEvento(guardada));
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        throw new RuntimeException("Error al registrar matrícula: " + e.getMessage());
-	    }
+			return guardada;
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new RuntimeException("Error al registrar matrícula: " + e.getMessage());
+		}
 	}
 }

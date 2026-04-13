@@ -7,7 +7,7 @@ import { Curso as CursoModel } from '../models/curso';
 })
 export class CursoService {
 
-  URL_API = 'http://localhost:8080/api/curso';
+  URL_API = '/api/curso';
 
   constructor(private http: HttpClient) {}
 
@@ -22,12 +22,10 @@ export class CursoService {
   }
 
   updateCurso(curso: CursoModel) {
-  return this.http.put(`${this.URL_API}/${curso.idCurso}`, curso);
-}
+    return this.http.put(`${this.URL_API}/${curso.idCurso}`, curso);
+  }
 
   deleteCurso(id: number) {
     return this.http.delete(`${this.URL_API}/${id}`);
   }
-
-  
 }

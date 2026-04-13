@@ -10,12 +10,14 @@ export interface Matricula {
   fkIdEstudiante: {
     idEstudiante: number;
   };
+  fechaMatricula?: Date;
+  descripcionMatricula?: string;
 }
 
 @Injectable({ providedIn: 'root' })
 export class MatriculaService {
 
-  URL_API = 'http://localhost:8080/api/matricula';
+  URL_API = '/api/matricula';
 
   constructor(private http: HttpClient) {}
 
